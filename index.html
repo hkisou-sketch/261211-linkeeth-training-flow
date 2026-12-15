@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LINKEETH 育成モデル 全体フロー</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Zen+Kaku+Gothic+New:wght@700&display=swap">
+<style>
+:root{ /* 横に長い1枚の図。上から 手順の見出し／流れと分かれ目／ノウハウ／管理簿と数字 の4層。色は紺・生成り・青緑、分かれ目と要確認は琥珀 */
+  --bg:#F4F6F3; --panel:#FDFEFC; --stripe:#EBEFEA; --ink:#14233B; --ink2:#46526A; --mute:#6B7688;
+  --line:#D2DAD4; --line2:#93A0AF; --edge:#4B5870; --accent:#0F766E; --accent-weak:#DCECE8;
+  --dec-bg:#FFF4DE; --dec-line:#C28518; --warn:#8A3F08; --warn-bg:#FBE4C6; --solid:#14233B; --on-solid:#F4F6F3;
+  --display:"Zen Kaku Gothic New","Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic UI",sans-serif;
+  --body:"Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){ color-scheme:dark;
+  --bg:#0F1722; --panel:#18222F; --stripe:#131C28; --ink:#E8EDF2; --ink2:#B8C4D2; --mute:#8D9AAC;
+  --line:#2B394B; --line2:#56667C; --edge:#9AA8BA; --accent:#56C7B9; --accent-weak:#173A38;
+  --dec-bg:#3A2E14; --dec-line:#D9A441; --warn:#F3BD7C; --warn-bg:#4A3212; --solid:#DCE5EE; --on-solid:#101A26; } }
+:root[data-theme="dark"]{ color-scheme:dark;
+  --bg:#0F1722; --panel:#18222F; --stripe:#131C28; --ink:#E8EDF2; --ink2:#B8C4D2; --mute:#8D9AAC;
+  --line:#2B394B; --line2:#56667C; --edge:#9AA8BA; --accent:#56C7B9; --accent-weak:#173A38;
+  --dec-bg:#3A2E14; --dec-line:#D9A441; --warn:#F3BD7C; --warn-bg:#4A3212; --solid:#DCE5EE; --on-solid:#101A26; }
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+*{box-sizing:border-box} html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:14px;line-height:1.6;display:flex;flex-direction:column}
+h1,h2,h3,p,ul{margin:0} ul{padding:0;list-style:none}
+
+/* 上のバー */
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+.bar h1{font-family:var(--display);font-size:18px;font-weight:700;line-height:1.3}
+.bar .when{color:var(--mute);font-size:12.5px}
+.jumps,.zooms{display:flex;flex-wrap:wrap;gap:6px}
+.zooms{margin-left:auto}
+button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line2);border-radius:8px;padding:4px 10px;cursor:pointer;line-height:1.4}
+button:hover{border-color:var(--accent)} button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button[aria-pressed="true"]{background:var(--solid);color:var(--on-solid);border-color:var(--solid)}
+.jsep{width:1px;align-self:stretch;background:var(--line2);margin:0 4px}
+.jt{border-color:var(--accent);color:var(--accent);font-weight:700}
+.jb span{display:inline-block;min-width:1.4em;margin-right:6px;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
+
+/* 図を入れる枠。横にも縦にも動かせる */
+.view{flex:1;min-height:0;overflow:auto;scroll-behavior:smooth}
+.canvas{display:grid;grid-template-columns:44px 820px 1040px 720px 1260px 1170px 1810px 700px 1100px;width:max-content}
+.corner{position:sticky;left:0;top:0;z-index:6;background:var(--panel);border-bottom:2px solid var(--ink);border-right:1px solid var(--line)}
+.sh{position:sticky;top:0;z-index:5;background:var(--panel);border-bottom:2px solid var(--ink);border-right:1px solid var(--line);padding:12px 18px 12px}
+.sh-top{display:flex;align-items:center;gap:10px}
+.sh-no{width:30px;height:30px;border-radius:50%;background:var(--accent);color:var(--panel);font-weight:700;display:grid;place-items:center;font-variant-numeric:tabular-nums}
+.sh h2{font-family:var(--display);font-size:21px;font-weight:700;line-height:1.3}
+.sh-gist{margin-top:4px;color:var(--ink2);font-size:13.5px}
+.sh-meta{margin-top:6px;display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12.5px;color:var(--ink2)}
+.sh-meta b{margin-right:6px;color:var(--accent);font-weight:700}
+.rl{position:sticky;left:0;z-index:4;background:var(--panel);border-right:1px solid var(--line);border-bottom:1px solid var(--line);
+  writing-mode:vertical-rl;text-align:center;font-family:var(--display);font-weight:700;font-size:13.5px;letter-spacing:.15em;color:var(--ink2);padding:14px 0;display:flex;align-items:center;justify-content:center}
+
+/* 流れと分かれ目 */
+.flow{grid-column:2 / -1;position:relative;width:8620px;height:860px;border-bottom:1px solid var(--line)}
+.stripe{position:absolute;top:0;bottom:0;border-right:1px solid var(--line)} .stripe.alt{background:var(--stripe)}
+.wires{position:absolute;left:0;top:0}
+.e{fill:none;stroke:var(--edge);stroke-width:2;stroke-linejoin:round} .e.loop{stroke:var(--accent)} .e.dash{stroke-dasharray:6 6}
+.ahp{fill:var(--edge)} .ahl{fill:var(--accent)} .dot{fill:var(--accent)}
+.hex{fill:var(--dec-bg);stroke:var(--dec-line);stroke-width:2}
+.frame{fill:none;stroke:var(--line2);stroke-width:1.5;stroke-dasharray:3 6}
+.n{position:absolute;display:flex;flex-direction:column;justify-content:center;gap:3px;padding:8px 14px;border-radius:10px;font-size:15px;line-height:1.35}
+.n b{font-weight:700} .n .sub{font-size:12.5px;line-height:1.45;color:var(--ink2)}
+.proc{background:var(--panel);border:1.5px solid var(--line2)}
+.mat{background:var(--panel);border:1.5px solid var(--line2);border-left:6px solid var(--accent)}
+.seg{background:var(--accent-weak);border:1.5px solid var(--accent)}
+.out{background:var(--solid);color:var(--on-solid)} .out .sub{color:var(--on-solid);opacity:.82}
+.pill{background:var(--solid);color:var(--on-solid);border-radius:999px;align-items:center;text-align:center} .pill .sub{color:var(--on-solid);opacity:.82}
+.dec{align-items:center;text-align:center;font-size:14px;padding:0 28px}
+.memo{background:var(--bg);border:1.5px dashed var(--dec-line);padding:6px 10px} .memo .sub{font-size:12px}
+.el{position:absolute;white-space:nowrap;font-size:12px;line-height:1.5;padding:1px 8px;border-radius:999px;background:var(--panel);border:1px solid var(--line2);color:var(--ink2)}
+.el.yes{color:var(--accent);border-color:var(--accent);font-weight:700} .el.no{color:var(--ink2)}
+.el.lp{color:var(--accent);border-color:var(--accent)} .el.nt{border-style:dashed}
+.cap{position:absolute;font-size:12.5px;font-weight:700;color:var(--accent);letter-spacing:.04em}
+.frame-cap{color:var(--mute);font-weight:500}
+.tg{display:inline-block;font-style:normal;font-size:11.5px;font-weight:700;line-height:1.5;padding:0 7px;border-radius:6px;margin-left:8px;vertical-align:1px;white-space:nowrap}
+.tg.warn{color:var(--warn);background:var(--warn-bg)} .tg.soft{color:var(--accent);background:var(--accent-weak)}
+.qb{position:absolute;display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start} .qcol{display:flex;flex-direction:column;gap:14px}
+.legend{position:absolute;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;width:470px;padding:12px 16px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font-size:12.5px;color:var(--ink2)}
+.legend b{width:100%;color:var(--ink);font-size:13px} .legend span{display:inline-flex;align-items:center;gap:7px} .legend .tg{margin-left:0}
+.lg{display:inline-block;width:26px;height:16px;border-radius:4px}
+.lg-proc{background:var(--panel);border:1.5px solid var(--line2)} .lg-dec{background:var(--dec-bg);border:1.5px solid var(--dec-line);border-radius:8px/50%}
+.lg-out{background:var(--solid)} .lg-seg{background:var(--accent-weak);border:1.5px solid var(--accent)} .lg-loop{height:0;border-top:2.5px solid var(--accent);border-radius:0}
+
+/* ノウハウ */
+.kh{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;align-content:start;padding:18px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.kh.alt,.ld.alt{background:var(--stripe)}
+.kc{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.kc-warn{border-color:var(--dec-line)}
+.kc h3{font-family:var(--display);font-size:15.5px;font-weight:700;line-height:1.4;margin-bottom:8px}
+.kc li{position:relative;padding-left:15px;font-size:14px;line-height:1.6;color:var(--ink2)} .kc li + li{margin-top:5px}
+.kc li::before{content:"";position:absolute;left:1px;top:.68em;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+
+/* 管理簿と数字 */
+.ld{padding:14px 18px 22px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.lg-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:13.5px;color:var(--ink2)}
+.lg-row b{color:var(--accent);margin-right:4px;white-space:nowrap}
+.chip{background:var(--accent-weak);color:var(--ink);border-radius:7px;padding:1px 10px;font-weight:500}
+.cnt{color:var(--ink)}
+
+/* 下の段：コンテンツの掛け合わせ／1to1メール／セールストーク */
+.tools{grid-column:2 / -1;display:grid;border-bottom:1px solid var(--line)}
+.tc{padding:20px;border-right:1px solid var(--line)} .tc.alt{background:var(--stripe)}
+.tp{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:26px 30px 30px;display:flex;flex-direction:column;gap:26px}
+.tp-eye{font-size:12.5px;font-weight:700;color:var(--accent);letter-spacing:.06em}
+.tp-head h2{font-family:var(--display);font-size:24px;font-weight:700;line-height:1.35;margin-top:2px}
+.tp-head > p:last-child{margin-top:6px;color:var(--ink2);font-size:14.5px;max-width:70em}
+.tp-sub{display:flex;flex-direction:column;gap:12px}
+.tp-sub > h3,.tp > .tp-grid h3{font-family:var(--display)}
+.tp-sub > h3{font-size:17px;font-weight:700;line-height:1.4}
+.tp-grid{display:grid;gap:14px;align-items:start} .g3{grid-template-columns:repeat(3,1fr)} .g4{grid-template-columns:repeat(4,1fr)} .g5{grid-template-columns:repeat(5,1fr);align-items:stretch} .g2{grid-template-columns:repeat(2,1fr)}
+.col{display:flex;flex-direction:column;gap:14px}
+.notes{display:flex;flex-direction:column;gap:3px} .notes li,.note{font-size:13.5px;color:var(--ink2);line-height:1.6}
+.notes li{position:relative;padding-left:15px} .notes li::before{content:"";position:absolute;left:1px;top:.68em;width:6px;height:6px;border-radius:50%;background:var(--line2)}
+.ph{color:var(--warn);background:var(--warn-bg);border-radius:4px;padding:0 3px;font-weight:500}
+.cc.ex{background:transparent;box-shadow:inset 0 0 0 1.5px var(--accent)}
+.op-alt{font-size:13.5px;line-height:1.65;color:var(--ink2)} .op-alt b{margin-right:8px;color:var(--accent)}
+.cc{display:inline-block;min-width:2.2em;text-align:center;font-weight:700;font-size:12px;line-height:1.6;color:var(--accent);background:var(--accent-weak);border-radius:6px;padding:0 6px;margin-right:7px;font-variant-numeric:tabular-nums}
+
+/* 表 */
+.tt{width:100%;border-collapse:separate;border-spacing:0;font-size:14px;line-height:1.6}
+.tt thead th{position:static;background:var(--solid);color:var(--on-solid);font-weight:700;text-align:left;padding:9px 12px;font-size:13.5px}
+.tt thead th:first-child{border-top-left-radius:8px} .tt thead th:last-child{border-top-right-radius:8px}
+.tt td,.tt tbody th{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top;text-align:left}
+.tt tbody th{font-weight:700;color:var(--ink)}
+.tt tbody tr:nth-child(even) td,.tt tbody tr:nth-child(even) th{background:var(--bg)}
+.tt th span:not(.cc),.tt th small{display:block;font-weight:400;font-size:12.5px;color:var(--ink2)} .tt thead th span:not(.cc){color:var(--on-solid);opacity:.8}
+.tt td p + p{margin-top:6px} .tt td small{display:block;margin-left:2.9em;font-size:12.5px;color:var(--ink2)}
+.tt .skip{color:var(--mute);font-size:13px}
+.tt .nw{white-space:nowrap}
+.plan th:first-child{width:300px}
+.say{color:var(--ink)}
+.u{display:inline-block;font-style:normal;font-size:11.5px;font-weight:700;line-height:1.55;padding:0 7px;border-radius:6px;margin-right:7px}
+.u-a{background:var(--accent);color:var(--panel)} .u-b{border:1.5px solid var(--accent);color:var(--accent);padding:0 6px} .u-c{background:var(--accent-weak);color:var(--accent)}
+.legend2{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:13px;color:var(--ink2)} .legend2 > span{display:inline-flex;align-items:center}
+.legend2 .ph{margin-right:7px}
+
+/* 小さな流れ */
+.mf{display:flex;align-items:stretch;gap:0}
+.st{flex:1;min-width:0;background:var(--bg);border:1.5px solid var(--line2);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+.st-dec{background:var(--dec-bg);border-color:var(--dec-line)}
+.st-n{width:24px;height:24px;border-radius:50%;background:var(--accent);color:var(--panel);font-weight:700;font-size:12.5px;display:grid;place-items:center;font-variant-numeric:tabular-nums}
+.st h4{margin:0;font-size:15px;font-weight:700;line-height:1.4}
+.st p:not(.st-n){font-size:13px;line-height:1.55;color:var(--ink2)}
+.st .br{margin-top:4px;padding-top:6px;border-top:1px dashed var(--dec-line)} .st .br b{margin-right:6px;color:var(--warn)}
+.ar{display:flex;align-items:center;padding:0 4px;color:var(--edge);flex:none}
+
+/* 番号つきのリスト */
+.ol{list-style:none;margin:0;padding:0;counter-reset:o;display:flex;flex-direction:column;gap:8px}
+.ol li{counter-increment:o;position:relative;padding-left:32px;font-size:14px;line-height:1.6;color:var(--ink2)}
+.ol li::before{content:counter(o);position:absolute;left:0;top:1px;width:22px;height:22px;border-radius:50%;background:var(--accent-weak);color:var(--accent);font-weight:700;font-size:12.5px;display:grid;place-items:center}
+.ol li b,.kc li b{display:block;color:var(--ink);font-weight:700}
+.frm{font-weight:700;color:var(--ink);background:var(--bg);border-radius:8px;padding:8px 12px;margin-bottom:8px;font-size:14.5px}
+
+/* 文例 */
+.mail-ctx{font-size:13px;color:var(--ink2);margin-bottom:10px}
+.ml{display:flex;flex-direction:column;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:8px}
+.ml-row{display:grid;grid-template-columns:44px 1fr;gap:10px;align-items:baseline}
+.ml-k{font-size:12px;font-weight:700;color:var(--accent);text-align:center;background:var(--accent-weak);border-radius:6px;line-height:1.7}
+.ml-row p{font-size:14px;line-height:1.7;color:var(--ink)}
+
+/* 切り出し */
+.op{display:flex;flex-direction:column;gap:6px}
+.op h3{margin-bottom:0} .op-ctx{font-size:12.5px;color:var(--mute)}
+.op .say{font-size:14px;line-height:1.7;padding:8px 12px;background:var(--bg);border-left:4px solid var(--accent);border-radius:0 8px 8px 0}
+.op-give{margin-top:auto;font-size:13px;color:var(--ink2);display:flex;align-items:center;gap:2px} .op-give b{margin-right:8px;color:var(--accent)}
+.reply td.say,.use td.say{color:var(--ink)}
+</style>
+</head>
+<body>
+<header class="bar">
+  <h1>LINKEETH 育成モデルの全体フロー</h1>
+  <span class="when">NTTドコモビジネス株式会社様　2026年12月11日 定例資料　株式会社IDEATECH</span><span class="when">横にスクロールしてご覧ください</span>
+  <nav class="jumps" aria-label="手順へ移動"><button type="button" class="jb" data-x="0"><span>0</span>対象を決める</button><button type="button" class="jb" data-x="820"><span>1</span>届ける</button><button type="button" class="jb" data-x="1860"><span>2</span>見る</button><button type="button" class="jb" data-x="2580"><span>3</span>決める</button><button type="button" class="jb" data-x="3840"><span>4</span>連絡する</button><button type="button" class="jb" data-x="5010"><span>5</span>引き継ぐ</button><button type="button" class="jb" data-x="6820"><span>6</span>見直す</button><button type="button" class="jb" data-x="7520">確認事項</button><span class="jsep" aria-hidden="true"></span><button type="button" class="jt" data-t="p-mix">掛け合わせ</button><button type="button" class="jt" data-t="p-mail">1to1メール</button><button type="button" class="jt" data-t="p-talk">トーク</button></nav>
+  <div class="zooms" role="group" aria-label="表示の大きさ">
+    <button type="button" class="zb" data-z="0.5" aria-pressed="false">50%</button>
+    <button type="button" class="zb" data-z="0.75" aria-pressed="false">75%</button>
+    <button type="button" class="zb" data-z="1" aria-pressed="true">100%</button>
+  </div>
+</header>
+<main class="view" id="view" tabindex="0" aria-label="育成モデルの全体フロー。横に長い図です">
+  <div class="canvas" id="canvas">
+    <div class="corner"></div>
+    <div class="sh" id="s0" style="grid-column:2"><div class="sh-top"><span class="sh-no">0</span><h2>対象を決める</h2></div><p class="sh-gist">直近2年に接点のあった方を、管理簿の記載で5つの区分に分ける</p><p class="sh-meta"><span><b>担当</b>IS・マーケ</span><span><b>頻度</b>設計時と、新しいリードが入るたび</span></p></div><div class="sh" id="s1" style="grid-column:3"><div class="sh-top"><span class="sh-no">1</span><h2>届ける</h2></div><p class="sh-gist">区分ごとの順番で、Sales DocのURLを付けてメールで送る</p><p class="sh-meta"><span><b>担当</b>マーケ（配信）・IS</span><span><b>頻度</b>2週間おき。不通は月1本</span></p></div><div class="sh" id="s2" style="grid-column:4"><div class="sh-top"><span class="sh-no">2</span><h2>見る</h2></div><p class="sh-gist">誰がどの資料をどこまで読んだかを確かめる</p><p class="sh-meta"><span><b>担当</b>IS</span><span><b>頻度</b>週2回。通知が使えれば毎日</span></p></div><div class="sh" id="s3" style="grid-column:5"><div class="sh-top"><span class="sh-no">3</span><h2>決める</h2></div><p class="sh-gist">読まれ方から育成ステータスを付け、連絡の優先順位を決める</p><p class="sh-meta"><span><b>担当</b>IS</span><span><b>頻度</b>閲覧を確認するたび</span></p></div><div class="sh" id="s4" style="grid-column:6"><div class="sh-top"><span class="sh-no">4</span><h2>連絡する</h2></div><p class="sh-gist">一社ごとのメールと電話で、検討の状況を伺う</p><p class="sh-meta"><span><b>担当</b>IS</span><span><b>頻度</b>優先先は翌営業日まで</span></p></div><div class="sh" id="s5" style="grid-column:7"><div class="sh-top"><span class="sh-no">5</span><h2>引き継ぐ</h2></div><p class="sh-gist">会話で確かめてから区分を動かし、営業の方へ渡す。止まったら理由を残して戻す</p><p class="sh-meta"><span><b>担当</b>IS → 営業 → IS</span><span><b>頻度</b>会話のたび。停滞は月1回確認</span></p></div><div class="sh" id="s6" style="grid-column:8"><div class="sh-top"><span class="sh-no">6</span><h2>見直す</h2></div><p class="sh-gist">2週間ごとに数字を見て、送る順番と基準を直す</p><p class="sh-meta"><span><b>担当</b>IDEATECH・マーケ・IS</span><span><b>頻度</b>2週間ごと。月1回は営業の方も</span></p></div><div class="sh" id="s7" style="grid-column:9"><div class="sh-top"><h2>本日ご確認したいこと</h2></div><p class="sh-gist">図の中の「要確認」と、前回からの持ち越しです。下の段は12月22日の確定までに進めることです</p></div>
+    <div class="rl">流れと分かれ目</div>
+    <div class="flow">
+      <div class="stripe" style="left:0px;width:820px"></div><div class="stripe alt" style="left:820px;width:1040px"></div><div class="stripe" style="left:1860px;width:720px"></div><div class="stripe alt" style="left:2580px;width:1260px"></div><div class="stripe" style="left:3840px;width:1170px"></div><div class="stripe alt" style="left:5010px;width:1810px"></div><div class="stripe" style="left:6820px;width:700px"></div><div class="stripe alt" style="left:7520px;width:1100px"></div>
+      <svg class="wires" width="8620" height="860" viewBox="0 0 8620 860" role="img" aria-label="対象を区分に分け、資料を送り、Sales Docで読まれ方を見て、連絡の優先順位を決め、一社ごとに連絡し、営業へ引き継ぐまでの流れ。反応がないときや動きが止まったときは配信に戻る"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="ahp" d="M0,0 L10,5 L0,10 z"/></marker><marker id="ahl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="ahl" d="M0,0 L10,5 L0,10 z"/></marker></defs><rect class="frame" x="840" y="20" width="720" height="620" rx="14"/><polyline class="e " points="250,348 285,348" marker-end="url(#ah)"/><polyline class="e " points="495,348 517,348 517,130 540,130" marker-end="url(#ah)"/><polyline class="e " points="800,130 870,130" marker-end="url(#ah)"/><polyline class="e " points="1150,130 1250,130" marker-end="url(#ah)"/><polyline class="e " points="495,348 517,348 517,275 540,275" marker-end="url(#ah)"/><polyline class="e " points="800,275 870,275" marker-end="url(#ah)"/><polyline class="e " points="1150,275 1250,275" marker-end="url(#ah)"/><polyline class="e " points="495,348 517,348 517,420 540,420" marker-end="url(#ah)"/><polyline class="e " points="800,420 870,420" marker-end="url(#ah)"/><polyline class="e " points="1150,420 1250,420" marker-end="url(#ah)"/><polyline class="e " points="495,348 517,348 517,565 540,565" marker-end="url(#ah)"/><polyline class="e " points="800,565 870,565" marker-end="url(#ah)"/><polyline class="e " points="1150,565 1250,565" marker-end="url(#ah)"/><polyline class="e dash" points="1010,180 1010,225" marker-end="url(#ah)"/><polyline class="e " points="1560,348 1610,348" marker-end="url(#ah)"/><polyline class="e " points="1840,348 2030,348" marker-end="url(#ah)"/><polyline class="e " points="2410,348 2605,348" marker-end="url(#ah)"/><polyline class="e " points="2855,348 2910,348" marker-end="url(#ah)"/><polyline class="e " points="2730,286 2730,72 3490,72" marker-end="url(#ah)"/><polyline class="e " points="3110,348 3145,348 3145,215 3180,215" marker-end="url(#ah)"/><polyline class="e " points="3010,398 3010,490 3180,490" marker-end="url(#ah)"/><polyline class="e " points="3290,165 3290,108 3490,108" marker-end="url(#ah)"/><polyline class="e " points="3400,215 3445,215 3445,240 3490,240" marker-end="url(#ah)"/><polyline class="e " points="3400,490 3445,490 3445,430 3490,430" marker-end="url(#ah)"/><polyline class="e " points="3290,540 3290,575 3490,575" marker-end="url(#ah)"/><polyline class="e dash" points="3290,265 3290,275"/><polyline class="e " points="3780,90 3880,90" marker-end="url(#ah)"/><polyline class="e loop" points="3780,240 3815,240 3815,730 1340,730" marker-end="url(#ahl)"/><polyline class="e loop" points="3780,430 3815,430"/><polyline class="e loop dash" points="3780,575 3815,575"/><polyline class="e loop" points="4850,420 4850,730 3815,730"/><polyline class="e loop" points="5150,215 5150,730 4850,730"/><polyline class="e loop" points="5690,220 5690,730 5150,730"/><polyline class="e loop" points="1200,696 1200,640" marker-end="url(#ahl)"/><polyline class="e " points="4100,90 4150,90" marker-end="url(#ah)"/><polyline class="e " points="3990,140 3990,240 4150,240" marker-end="url(#ah)"/><polyline class="e " points="4410,90 4450,90 4450,165 4480,165" marker-end="url(#ah)"/><polyline class="e " points="4410,240 4450,240 4450,165"/><polyline class="e " points="4700,165 4750,165" marker-end="url(#ah)"/><polyline class="e " points="4850,215 4850,320" marker-end="url(#ah)"/><polyline class="e " points="4950,165 5050,165" marker-end="url(#ah)"/><polyline class="e " points="5250,165 5300,165" marker-end="url(#ah)"/><polyline class="e " points="5540,165 5580,165" marker-end="url(#ah)"/><polyline class="e " points="5800,165 5860,165" marker-end="url(#ah)"/><polyline class="e " points="6110,165 6160,165" marker-end="url(#ah)"/><polyline class="e " points="6380,165 6420,165" marker-end="url(#ah)"/><polyline class="e " points="6620,165 6680,165" marker-end="url(#ah)"/><polyline class="e " points="6520,215 6520,318" marker-end="url(#ah)"/><polyline class="e loop" points="6520,422 6520,810 670,810 670,615" marker-end="url(#ahl)"/><polyline class="e " points="7170,168 7170,252" marker-end="url(#ah)"/><polyline class="e " points="7170,348 7170,432" marker-end="url(#ah)"/><polyline class="e loop" points="7370,480 7430,480 7430,120 7370,120" marker-end="url(#ahl)"/><circle class="dot" cx="3815" cy="430" r="5"/><circle class="dot" cx="3815" cy="575" r="5"/><circle class="dot" cx="3815" cy="730" r="5"/><circle class="dot" cx="4850" cy="730" r="5"/><circle class="dot" cx="5150" cy="730" r="5"/><circle class="dot" cx="4450" cy="165" r="5"/><polygon class="hex" points="307,298 473,298 495,348 473,398 307,398 285,348"/><polygon class="hex" points="2627,286 2833,286 2855,348 2833,410 2627,410 2605,348"/><polygon class="hex" points="2932,298 3088,298 3110,348 3088,398 2932,398 2910,348"/><polygon class="hex" points="3202,165 3378,165 3400,215 3378,265 3202,265 3180,215"/><polygon class="hex" points="3202,440 3378,440 3400,490 3378,540 3202,540 3180,490"/><polygon class="hex" points="3902,40 4078,40 4100,90 4078,140 3902,140 3880,90"/><polygon class="hex" points="4772,115 4928,115 4950,165 4928,215 4772,215 4750,165"/><polygon class="hex" points="5072,115 5228,115 5250,165 5228,215 5072,215 5050,165"/><polygon class="hex" points="5602,110 5778,110 5800,165 5778,220 5602,220 5580,165"/><polygon class="hex" points="6442,115 6598,115 6620,165 6598,215 6442,215 6420,165"/></svg>
+      <span class="cap" style="left:870px;top:36px">最初に送る</span><span class="cap" style="left:1250px;top:36px">次に送る</span><span class="cap frame-cap" style="left:858px;top:619px">区分ごとに送る資料と順番</span>
+      <div class="n pill" id="n-start" style="left:30px;top:304px;width:220px;height:88px"><b>対象のリード</b><span class="sub">直近2年に接点のあった方</span></div><div class="n dec" id="n-dseg" style="left:285px;top:298px;width:210px;height:100px"><b>管理簿の記載は<br>どれに当たるか</b></div><div class="n seg" id="n-seg1" style="left:540px;top:80px;width:260px;height:100px"><b>比較サイト新規・コールドB</b><span class="sub">導入時期が未定。課題は伺えていない</span></div><div class="n seg" id="n-seg2" style="left:540px;top:225px;width:260px;height:100px"><b>不通</b><span class="sub">電話がつながらない</span></div><div class="n seg" id="n-seg3" style="left:540px;top:370px;width:260px;height:100px"><b>コールドA</b><span class="sub">「他社製品の情報収集中」<br>「4社で比較中」</span></div><div class="n seg" id="n-seg4" style="left:540px;top:515px;width:260px;height:100px"><b>休眠</b><span class="sub">「来年度導入」「検討して連絡します」</span></div><div class="n mat" id="n-a1" style="left:870px;top:80px;width:280px;height:100px"><b>選び方ガイド＋自己診断（G1）</b><span class="sub">比べる観点と10問の自己診断</span></div><div class="n mat" id="n-b1" style="left:1250px;top:80px;width:280px;height:100px"><b>調査①のレポート</b><span class="sub">検討が止まる理由と再開のきっかけ</span></div><div class="n mat" id="n-a2" style="left:870px;top:225px;width:280px;height:100px"><b>調査②③</b><span class="sub">件名に数字を入れる。月1本、メールだけ</span></div><div class="n mat" id="n-b2" style="left:1250px;top:225px;width:280px;height:100px"><b>選び方ガイド（G1）</b><span class="sub">比べる観点を先に渡す</span></div><div class="n mat" id="n-a3" style="left:870px;top:370px;width:280px;height:100px"><b>導入・定着ガイド（G4）<br>業種別導入事例集（G3）</b></div><div class="n mat" id="n-b3" style="left:1250px;top:370px;width:280px;height:100px"><b>稟議支援キット（G2）</b><span class="sub">自社の数字で効果を試算する</span></div><div class="n mat" id="n-a4" style="left:870px;top:515px;width:280px;height:100px"><b>稟議支援キット（G2）</b><span class="sub">試算表と稟議書のたたき台</span></div><div class="n mat" id="n-b4" style="left:1250px;top:515px;width:280px;height:100px"><b>個社別資料</b><span class="sub">対象の10社。止まった理由への答えと試算</span></div><div class="n proc" id="n-send" style="left:1610px;top:296px;width:230px;height:104px"><b>メールで送る</b><span class="sub">Sales DocのURLを1本付ける</span></div><div class="n proc" id="n-next" style="left:1060px;top:696px;width:280px;height:68px"><b>区分の順番で次の配信へ</b></div><div class="n proc" id="n-watch" style="left:2030px;top:286px;width:380px;height:124px"><b>Sales Docで読まれ方を見る<i class="tg warn">要確認</i></b><span class="sub">通知が使えれば毎日、使えなければ週2回ログを出して管理簿と照らし合わせる</span></div><div class="n dec" id="n-d1" style="left:2605px;top:286px;width:250px;height:124px"><b>返信・連絡の約束・<br>導入予定1年以内・<br>休眠 のどれかか</b></div><div class="n dec" id="n-d2" style="left:2910px;top:298px;width:200px;height:100px"><b>資料を<br>開いたか</b></div><div class="n dec" id="n-d3" style="left:3180px;top:165px;width:220px;height:100px"><b>強いサインが<br>あるか</b></div><div class="n memo" id="n-sig" style="left:3175px;top:275px;width:230px;height:78px"><span class="sub">料金・費用対効果・稟議・試算のページ／同じ資料の再閲覧／累計3分以上</span></div><div class="n dec" id="n-d5" style="left:3180px;top:440px;width:220px;height:100px"><b>3回続けて<br>反応がないか</b></div><div class="n out" id="n-o1" style="left:3490px;top:42px;width:290px;height:96px"><b>優先して連絡</b><span class="sub">翌営業日までに、メールと電話で</span></div><div class="n out" id="n-o2" style="left:3490px;top:192px;width:290px;height:96px"><b>次の資料を送る</b><span class="sub">開いたページから関心を推測して選ぶ</span></div><div class="n out" id="n-o3" style="left:3490px;top:382px;width:290px;height:96px"><b>切り口を変えて再送</b><span class="sub">2週間後に、件名と書き出しを変える</span></div><div class="n out" id="n-o4" style="left:3490px;top:527px;width:290px;height:96px"><b>休止</b><span class="sub">半年後に新しい調査で改めて連絡</span></div><div class="n dec" id="n-d6" style="left:3880px;top:40px;width:220px;height:100px"><b>仮説を1文で<br>言えるか</b></div><div class="n proc" id="n-p1" style="left:4150px;top:42px;width:260px;height:96px"><b>1to1メールを送る</b><span class="sub">その会社だけに向けて書く</span></div><div class="n proc" id="n-p2" style="left:4150px;top:192px;width:260px;height:96px"><b>共通の文面で送る</b><span class="sub">検討再開メール5種から選ぶ</span></div><div class="n proc" id="n-p3" style="left:4480px;top:117px;width:220px;height:96px"><b>電話をかける</b><span class="sub">翌営業日までに</span></div><div class="n dec" id="n-d7" style="left:4750px;top:115px;width:200px;height:100px"><b>電話が<br>つながったか</b></div><div class="n proc" id="n-p4" style="left:4720px;top:320px;width:260px;height:100px"><b>配信を続けて、また電話する</b><span class="sub">新規で3コールつながらなければ<br>不通の流れへ</span></div><div class="n dec" id="n-d8" style="left:5050px;top:115px;width:200px;height:100px"><b>課題を<br>伺えたか</b></div><div class="n proc" id="n-p5" style="left:5300px;top:117px;width:240px;height:96px"><b>コールドBはコールドAへ</b><span class="sub">管理簿の区分を書き換える</span></div><div class="n dec" id="n-d9" style="left:5580px;top:110px;width:220px;height:110px"><b>見積や商談の<br>ご希望が出たか</b></div><div class="n proc" id="n-p6" style="left:5860px;top:117px;width:250px;height:96px"><b>営業の方へ引き継ぐ<i class="tg warn">要確認</i></b><span class="sub">ここを案件化とする案です</span></div><div class="n proc" id="n-p7" style="left:6160px;top:117px;width:220px;height:96px"><b>商談とご提案</b><span class="sub">営業の方</span></div><div class="n dec" id="n-d10" style="left:6420px;top:115px;width:200px;height:100px"><b>動きが<br>止まったか</b></div><div class="n pill" id="n-e1" style="left:6680px;top:133px;width:120px;height:64px"><b>受注へ</b></div><div class="n proc" id="n-p8" style="left:6380px;top:318px;width:280px;height:104px"><b>ISの方へ戻す</b><span class="sub">停滞理由と再開条件を管理簿に書く</span></div><div class="n proc" id="n-p9" style="left:6970px;top:72px;width:400px;height:96px"><b>2週間ごとに数字を見る</b><span class="sub">定例60分。月1回は営業の方も参加</span></div><div class="n proc" id="n-p10" style="left:6970px;top:252px;width:400px;height:96px"><b>送る順番・基準・件名・資料を直す</b><span class="sub">どの資料がどの区分で読まれたかを見る</span></div><div class="n proc" id="n-p11" style="left:6970px;top:432px;width:400px;height:96px"><b>外れた仮説も記録する</b><span class="sub">手順書に残し、ほかの商材にも使える型にする</span></div>
+      <span class="el " style="left:1168px;top:100px">2週間後</span><span class="el " style="left:1168px;top:245px">2週間後</span><span class="el " style="left:1168px;top:390px">2週間後</span><span class="el " style="left:1168px;top:535px">2週間後</span><span class="el " style="left:1024px;top:191px">新規で3コールつながらない</span><span class="el no" style="left:2859px;top:318px">いいえ</span><span class="el yes" style="left:2742px;top:250px">はい</span><span class="el yes" style="left:3118px;top:300px">はい</span><span class="el no" style="left:3022px;top:424px">いいえ</span><span class="el yes" style="left:3302px;top:122px">はい</span><span class="el no" style="left:3406px;top:186px">いいえ</span><span class="el no" style="left:3406px;top:498px">いいえ</span><span class="el yes" style="left:3302px;top:583px">はい</span><span class="el lp" style="left:3824px;top:252px">次の資料へ</span><span class="el lp" style="left:3824px;top:442px">2週間後に再送</span><span class="el lp" style="left:3824px;top:587px">半年後</span><span class="el lp" style="left:2490px;top:718px">育成を続ける（区分の順番で次の配信へ）</span><span class="el yes" style="left:4104px;top:60px">はい</span><span class="el no" style="left:4002px;top:170px">いいえ</span><span class="el no" style="left:4862px;top:250px">いいえ</span><span class="el yes" style="left:4978px;top:135px">はい</span><span class="el yes" style="left:5254px;top:135px">はい</span><span class="el no" style="left:5162px;top:250px">いいえ</span><span class="el yes" style="left:5808px;top:135px">はい</span><span class="el no" style="left:5702px;top:258px">いいえ</span><span class="el no" style="left:6626px;top:135px">いいえ</span><span class="el yes" style="left:6532px;top:250px">はい</span><span class="el lp" style="left:3480px;top:798px">休眠として育成に戻す（再開条件がそろったら営業の方へ）</span><span class="el nt" style="left:6224px;top:250px">3か月以上動かない案件は月1回の定例で確認</span><span class="el lp" style="left:7382px;top:288px">次の2週間へ</span>
+      <div class="legend" style="left:24px;top:668px"><b>図の見方</b><span><i class="lg lg-proc"></i>すること</span><span><i class="lg lg-dec"></i>分かれ目</span><span><i class="lg lg-out"></i>育成ステータス</span><span><i class="lg lg-seg"></i>顧客区分</span><span><i class="lg lg-loop"></i>配信に戻る線</span><span><i class="tg warn">要確認</i>本日ご確認したい点</span><span>担当と頻度は当社の想定です</span></div>
+      <div class="qb" style="left:7548px;top:28px;width:1044px"><div class="qcol"><section class="kc kc-warn"><h3>Sales Docについて<i class="tg warn">要確認</i></h3><ul><li>閲覧通知は使えますか。どなたに届きますか</li><li>閲覧ログをCSVなどで出せますか</li><li>URLは今どなたが発行していますか。発行数に上限はありますか</li><li>アポイント打診のポップアップは使っていますか</li></ul></section><section class="kc kc-warn"><h3>体制と道具について<i class="tg warn">要確認</i></h3><ul><li>この運用に関わるマーケ・IS・営業の方の人数とご担当</li><li>メールは今どの道具で、どなたのお名前で送っていますか</li><li>管理簿の今の列と、更新されているご担当</li><li>電話やメールで、社内で決まっている言い回しや避けたい表現はありますか</li></ul></section></div><div class="qcol"><section class="kc kc-warn"><h3>数字と定義について<i class="tg warn">要確認</i></h3><ul><li>今の案件化率の出し方（分母と期間）</li><li>区分ごとのリードの件数と、休眠の件数</li><li>案件化の定義（見積のご依頼や商談のご希望が出た時点でよいか）</li><li>台数で引き継ぎ先を分けるか</li></ul></section><section class="kc"><h3>前回からの持ち越し</h3><ul><li>社名を挙げた比較資料</li><li>SafetyとLocationの入口</li><li>導入後の運用支援の伝え方</li></ul></section></div></div>
+    </div>
+    <div class="rl">ノウハウ</div>
+    <div class="kh" style="grid-column:2"><section class="kc"><h3>区分の見分け方</h3><ul><li>個社の詳しい情報がなくても、管理簿のキーワードで見分ける</li><li>比較サイト新規：導入時期が「未定」の一括資料請求が多い</li><li>コールドB：電話はつながったが、課題をまだ伺えていない</li><li>コールドA：課題を伺えている。「他社製品の情報収集中」「4社で比較中」</li><li>休眠：案件化の後に止まっている。「来年度導入」「検討して連絡します」</li><li>不通：電話がつながらない</li></ul></section><section class="kc"><h3>対象の広さと優先</h3><ul><li>直近2年に車両管理・動態管理・アルコールチェックで接点があれば対象に入れる</li><li>休眠の方には絞らずに幅広く送る。同じ方にも、新しい資料ができるたびに送る</li><li>中心は、安全への意識が高い白ナンバーの事業会社（キックオフで合意）</li><li>注力する顧客像は、ドラレコを付けているのに事故が減らず、何を変えればよいかわからない安全運転管理者（11/26に合意）</li><li>台数の多い先を優先する。50台以上の休眠・コールドAは個社別資料の対象（10社）</li></ul></section></div><div class="kh alt" style="grid-column:3"><section class="kc"><h3>送り方</h3><ul><li>メール1通に付けるSales DocのURLは1本だけ</li><li>資料ごとにURLを分けて登録する。開いた資料がそのまま関心の手がかりになる</li><li>PDFの添付はやめてリンクにする。添付では読まれたかがわからない</li><li>誰に送ったURLかを記録し、閲覧を一社ずつ紐づける</li><li>区分ごとの配信の計画と資料ができる日は、下の段「コンテンツの掛け合わせ」にまとめています</li></ul></section><section class="kc"><h3>件名と書き出し</h3><ul><li>本文で読ませるより、件名の1行で開いてもらう</li><li>件名には数字やお客様の言葉を入れる（調査の結果、管理簿のメモ）</li><li>同じ資料をそのまま送り直しても開かれない。毎回、新しい連絡の理由を付ける</li><li>再送するときは、同じ資料でも件名と書き出しを変える</li></ul></section><section class="kc"><h3>今〜1/12は既存資料で試し運転<i class="tg soft">案</i></h3><ul><li>いただいた既存資料5点をSales Docに登録し、URLの発行、閲覧の確かめ方、管理簿への記録を一度通す</li><li>区分ごとに数社から始め、12月に入った新しいリードにも送る</li><li>通知の届き方やログの項目など、試してわかったことは1/5〜1/12の週の運用説明に入れる</li><li>新しい資料ができたら、区分ごとの計画に沿って入れ替える（下の段「コンテンツの掛け合わせ」）</li></ul></section><section class="kc"><h3>検討が止まる場面と資料</h3><ul><li>比べても違いがわからない → 選び方ガイド（G1）、調査①</li><li>手間が増えそうで踏み切れない → 導入・定着ガイド（G4）、調査②</li><li>効果を社内に説明できない → 稟議支援キット（G2）、個社別資料</li><li>導入目的が動態管理・日報 → 目的別ガイド（G5）</li><li>会社を守る証跡・法令対応 → 目的別ガイド（G6）。時事の話題を強く使うのはこの回</li></ul></section></div><div class="kh" style="grid-column:4"><section class="kc"><h3>見るところ</h3><ul><li>どの資料を開いたか</li><li>どのページで長く止まったか（料金、比較、試算、事例など）</li><li>日を空けてもう一度開いたか</li><li>同じ会社の別の方が開いたか</li></ul></section><section class="kc"><h3>読み方の決まり<i class="tg soft">当社の運用から</i></h3><ul><li>10秒に満たないページは判断に使わない</li><li>開いたままの時間が混ざるので、合計の時間だけで判断しない</li><li>開かれてすぐには連絡せず、読み終わってから読まれ方を見る</li><li>管理簿のメモと読まれ方を並べて見る。ずれている方は、メモより検討が進んでいることがある</li></ul></section><section class="kc"><h3>当社で見えた傾向<i class="tg soft">2026年10月</i></h3><ul><li>資料を1本も開かない方がいちばん多い</li><li>開く方は、同じテーマの資料をまとめて開く</li><li>日を空けて戻ってくる方がいる</li><li>「情報収集中」と答えた方が、料金のページを読んでいることがある</li></ul></section><section class="kc kc-warn"><h3>Sales Docについてご確認したいこと<i class="tg warn">要確認</i></h3><ul><li>閲覧通知は使えますか。どなたに届きますか</li><li>閲覧ログをCSVなどで出せますか</li><li>URLは今どなたが発行していますか。発行数に上限はありますか</li><li>照合用のシートは当社で用意します</li></ul></section></div><div class="kh alt" style="grid-column:5"><section class="kc"><h3>育成ステータスは4つ</h3><ul><li>優先して連絡：翌営業日までに、一社ごとのメールと電話</li><li>次の資料を送る：開いたページから関心を推測して選ぶ</li><li>切り口を変えて再送：2週間後に、件名と書き出しを変える</li><li>休止：3回続けて反応がない。半年後に新しい調査で改めて連絡</li></ul></section><section class="kc"><h3>区分ごとの強いサイン</h3><ul><li>比較サイト新規・コールドB：ガイドの比較や料金のページを読んだ</li><li>不通：調査レポートを開いた</li><li>コールドA：運用の手順や同業の事例を読んだ</li><li>休眠：試算のページを読んだ、同じ資料をもう一度開いた</li></ul></section><section class="kc"><h3>決めるときの注意</h3><ul><li>閲覧は連絡するきっかけ。検討が進んでいるかは会話で確かめる</li><li>ページを読んだだけでは区分を動かさない</li><li>休眠の方は、資料への反応がなくても優先して連絡する</li><li>配信停止のご希望はすぐに反映する</li><li>基準は初期の案。2週間ごとに反応を見て直す</li></ul></section></div><div class="kh" style="grid-column:6"><section class="kc"><h3>メールと電話の型</h3><ul><li>1to1メールの手順、6つの順番、文例は、下の段「1to1メールの作り方」にまとめています</li><li>電話の流れ、区分ごとの切り出し、よくある返答への返し方は、下の段「インサイドのセールストーク」にまとめています</li><li>仮説が1文で言えないときは、共通の文面（検討再開メール5種）で送る</li><li>電話で確かめるのは、導入・更新の時期、運用の不安、稟議に必要な条件、次の打ち合わせの4点</li></ul></section><section class="kc"><h3>当社の結果<i class="tg soft">2026年10月20日時点</i></h3><ul><li>仮説を添えた個別メール4件のうち、2件がアポイントになった</li><li>件数はまだ少なく、数を重ねている段階</li></ul></section></div><div class="kh alt" style="grid-column:7"><section class="kc"><h3>区分を動かす基準</h3><ul><li>コールドBからコールドAへ：電話で課題を伺えた時点。閲覧だけでは移さない</li><li>ISから営業へ：見積のご依頼や商談のご希望が出た時点（案件化）</li><li>台数で引き継ぎ先を分けるか（ISの方の電話商談か、営業の方か）はご相談したい</li></ul></section><section class="kc"><h3>引き継ぐときに渡すこと<i class="tg soft">案</i></h3><ul><li>電話で確かめた4点（時期、運用の不安、稟議の条件、次の打ち合わせ）</li><li>開いた資料とページ、止まっていた理由</li><li>管理簿の「次回アクション」「次回日付」を書いてから渡す</li></ul></section><section class="kc"><h3>営業からISへ戻すとき</h3><ul><li>営業の方が「停滞理由」と「再開条件」を管理簿に書く</li><li>3か月以上動かない案件は月1回の定例で確認し、判断を個人任せにしない</li><li>再開条件がそろったら、ISから営業の方へ戻す</li><li>停滞理由の移り変わりは、次の資料の企画に使う</li></ul></section><section class="kc"><h3>個社別資料（10社）</h3><ul><li>対象は50台以上の休眠・コールドA。12月に選ぶ</li><li>中身は、前回止まった理由への答えと、その会社の条件での試算</li><li>5社ずつ2回に分けて用意する（1/29、2/12）</li></ul></section><section class="kc kc-warn"><h3>ご確認したいこと<i class="tg warn">要確認</i></h3><ul><li>案件化の定義（見積のご依頼や商談のご希望が出た時点でよいか）</li><li>この運用に関わるマーケ・IS・営業の方の人数とご担当</li><li>管理簿の今の列と、更新されているご担当</li></ul></section></div><div class="kh" style="grid-column:8"><section class="kc"><h3>数える順番</h3><ul><li>配信した数 → 反応（閲覧・返信）→ 優先して連絡した数 → 電話がつながった数 → 課題を確認できた数 → 案件化 → 商談化</li><li>上流から順に見る。2/9までは反応と聞き取り、3/9から案件化を見る</li><li>新規・比較中・休眠を分け、同じ期間で数える</li></ul></section><section class="kc kc-warn"><h3>案件化率の分母<i class="tg warn">要確認</i></h3><ul><li>目標は案件化率の2ポイント向上</li><li>分母の案は3つ。配信した相手／接触できた相手／課題を確認できた相手</li><li>4つの数を管理簿から数えられるようにし、2ポイントの比較は貴社の今の出し方にそろえる（案）</li></ul></section><section class="kc"><h3>直すもの</h3><ul><li>送る順番、判定の基準、件名と書き出し、資料の中身</li><li>どの資料がどの区分で読まれたかを見て決める</li></ul></section><section class="kc"><h3>節目</h3><ul><li>12/22 設計の確定／1/5〜1/12の週 立ち上げ</li><li>2/9 反応と聞き取りの初回評価／2月中旬 レクチャー</li><li>3/9 案件化の初回評価／3/29 手順書と報告書</li></ul></section></div><div class="kh alt" style="grid-column:9"><section class="kc"><h3>12月22日までに当社で用意するもの</h3><ul><li>顧客区分、判定基準、送る順番の確定版</li><li>管理簿に足す列の見本と、閲覧ログの照合シート</li><li>Sales Docに登録する資料の一覧</li><li>セールストークと1to1メールの型を、本日のご意見で直す</li><li>既存資料での試し運転の、区分ごとの送り先の案</li><li>検討再開メール5種の作成に着手</li></ul></section><section class="kc"><h3>貴社にお願いしたいこと</h3><ul><li>本日持ち帰りになった確認事項のご回答</li><li>個社別資料の対象にする10社のご相談（50台以上の休眠・コールドA）</li><li>12月22日前後の打ち合わせの日程</li></ul></section></div>
+    <div class="rl">管理簿と数字</div>
+    <div class="ld" style="grid-column:2"><p class="lg-row"><b>書く列</b><span class="chip">検討段階</span></p><p class="lg-row"><b>数える</b><span class="cnt">対象の件数（区分ごと）</span></p></div><div class="ld alt" style="grid-column:3"><p class="lg-row"><b>書く列</b><span class="chip">最終接触日</span><span class="chip">次回アクション</span><span class="chip">次回日付</span></p><p class="lg-row"><b>数える</b><span class="cnt">配信した数</span></p></div><div class="ld" style="grid-column:4"><p class="lg-row"><b>書く列</b><span class="chip">最終反応日</span><span class="chip">閲覧ページ</span></p><p class="lg-row"><b>数える</b><span class="cnt">反応（閲覧・返信）の数</span></p></div><div class="ld alt" style="grid-column:5"><p class="lg-row"><b>書く列</b><span class="chip">育成ステータス</span></p><p class="lg-row"><b>数える</b><span class="cnt">優先して連絡する数</span></p></div><div class="ld" style="grid-column:6"><p class="lg-row"><b>書く列</b><span class="chip">最終接触日</span><span class="chip">次回アクション</span><span class="chip">次回日付</span></p><p class="lg-row"><b>数える</b><span class="cnt">電話がつながった数</span></p></div><div class="ld alt" style="grid-column:7"><p class="lg-row"><b>書く列</b><span class="chip">検討段階</span><span class="chip">停滞理由</span><span class="chip">再開条件</span></p><p class="lg-row"><b>数える</b><span class="cnt">課題を確認できた数、案件化の数</span></p></div><div class="ld" style="grid-column:8"><p class="lg-row"><b>数える</b><span class="cnt">履歴から期間ごとに数える。育成ステータスと停滞理由は、変わったときだけ履歴を1行足す</span></p></div><div class="ld alt" style="grid-column:9"></div>
+    <div class="rl">コンテンツ・メール・トーク</div>
+    <div class="tools" style="grid-template-columns:820px 1040px 720px 1260px 585px 585px 1810px 700px 1100px"><div class="tc" style="grid-column:1 / 4"><section class="tp" id="p-mix">
+<div class="tp-head"><p class="tp-eye">手順1〜3で使う</p><h2>コンテンツの掛け合わせ</h2>
+<p>区分ごとに、2週間おきに何を送るかの計画と、コンテンツごとの使い方です。資料ができる日に合わせて並べています。</p></div>
+<div class="tp-sub"><h3>配信の計画（区分 × 2週間ごと）<i class="tg soft">案</i></h3>
+<table class="tt plan"><thead><tr><th>顧客区分</th><th><b>今〜1/12</b><span>既存資料で試し運転</span></th><th><b>1/13〜</b><span>調査①の発表</span></th><th><b>1/27〜</b></th><th><b>2/10〜</b></th><th><b>2/24〜</b></th><th><b>3/10〜</b><span>3/9 案件化の初回評価の後</span></th></tr></thead><tbody><tr><th scope="row"><b>比較サイト新規・コールドB</b><span>課題をまだ伺えていない</span></th><td><p><span class="cc ex">既3</span>なぜ社有車事故はなくならないのか</p></td><td><p><span class="cc">C1</span>調査①</p></td><td><p><span class="cc">G1</span>選び方ガイド＋自己診断</p></td><td><p><span class="cc">C2</span>調査②</p></td><td><p><span class="cc">G5</span>目的別ガイド：動態管理・日報<small>導入目的が動態管理の方</small></p><p><span class="cc">G6</span>目的別ガイド：証跡と法令対応<small>導入目的が法令・BCPの方</small></p></td><td><p><span class="cc">C3</span>調査③</p></td></tr><tr><th scope="row"><b>不通</b><span>月1本。メールだけで届ける</span></th><td><p><span class="cc ex">既5</span>「生活道路リスク」にどう向き合うか<small>件名に法改正</small></p></td><td><p><span class="cc">C1</span>調査①</p></td><td class="skip">送らない（月1本のため）</td><td><p><span class="cc">C2</span>調査②</p></td><td class="skip">送らない（月1本のため）</td><td><p><span class="cc">C3</span>調査③</p></td></tr><tr><th scope="row"><b>コールドA</b><span>課題を伺えている</span></th><td><p><span class="cc ex">既1</span>導入事例：幸和建設興業様</p></td><td><p><span class="cc">C1</span>調査①</p></td><td><p><span class="cc">G3</span>業種別導入事例集<small>1/29以降</small></p></td><td><p><span class="cc">G4</span>導入・定着ガイド</p></td><td><p><span class="cc">G2</span>稟議支援キット</p></td><td><p><span class="cc">C3</span>調査③</p></td></tr><tr><th scope="row"><b>休眠</b><span>案件化の後に止まっている</span></th><td><p><span class="cc ex">既2</span>コスト削減効果の試算（アルコールチェック）<small>アルコールチェックに関心のある方</small></p><p><span class="cc ex">既3</span>なぜ社有車事故はなくならないのか<small>それ以外の方</small></p></td><td><p><span class="cc">C1</span>調査①</p></td><td><p><span class="cc">G2</span>稟議支援キット</p></td><td><p><span class="cc">P</span>個社別資料<small>対象の会社（前半5社）</small></p><p><span class="cc">G3</span>業種別導入事例集<small>それ以外の方</small></p></td><td><p><span class="cc">P</span>個社別資料<small>対象の会社（後半5社）</small></p><p><span class="cc">G4</span>導入・定着ガイド<small>最終選定で止まった方</small></p></td><td><p><span class="cc">C3</span>調査③</p></td></tr></tbody></table>
+<ul class="notes">
+<li>今〜1/12は、いただいた既存資料をSales Docに登録して試し運転します。区分ごとに数社から始め、URLの発行、閲覧の確かめ方、管理簿への記録を配信開始の前に一度通します。</li>
+<li>業種が介護の方には、区分にかかわらず既4（介護事業者の方向け）をお送りします。</li>
+<li>反応があった方は、この計画から外れて「優先して連絡」に移ります。</li>
+<li>比較サイトの新規の方には、一次対応のメールに選び方ガイド（G1）のURLを付けます。</li>
+<li>コールドAのうち50台以上の対象の会社にも、休眠と同じ回で個社別資料をお送りします。</li>
+<li>計画は、1月の立ち上げのときに区分ごとの件数を見て確定します。</li>
+</ul></div>
+<div class="tp-sub"><h3>貴社の既存資料の使い方<i class="tg soft">12/10にいただいた資料</i></h3>
+<p class="legend2"><span><span class="cc ex">既</span>貴社の既存資料</span><span><span class="cc">G</span><span class="cc">C</span>今回つくる資料</span></p>
+<table class="tt exist"><thead><tr><th style="width:360px">資料</th><th>中身</th><th style="width:250px">答える場面</th><th style="width:270px">主に送る相手</th><th style="width:330px">新しい資料への活かし方</th><th style="width:380px">使うときの注意</th></tr></thead><tbody><tr><th scope="row"><span class="cc ex">既1</span>導入事例：幸和建設興業様（1枚）</th><td>建設会社、ダンプ7台。SDカードの回収に時間がかかり、紙のアルコールチェックと深夜・早朝の対面点呼も負担だった。導入後、わき見運転の一般車両にぶつけられた事故で、映像を保険会社に示して過失ゼロと認定された。選んだ理由は、通信型で常時録画の映像を使えることと、損保のドラレコより運転診断が充実していたこと</td><td>何かあったときに会社を守りたい／比べても違いがわからない</td><td><p>コールドA</p><p>会社を守りたい管理者</p></td><td>業種別導入事例集（G3）の建設の事例、目的別ガイド（G6）の映像の使い方。調査③の結果と並べる</td><td>7台の会社の事例。台数の多い会社には、規模が違うことを添えて使う</td></tr><tr><th scope="row"><span class="cc ex">既2</span>クラウド化によるコスト削減効果（試算3枚＋シミュレーション用シート）</th><td>アルコールチェックを紙からクラウドに替えたときの稼働コストの試算。ドライバー50名・1日2回・単金3,000円の条件で、3年で約900万円（手持ちの検知器）から約1,260万円（LINKEETHの検知器）の削減</td><td>効果を社内に説明できない（アルコールチェックの手間）</td><td><p>休眠（来年度導入）</p><p>管理の手間を減らしたい総務の方</p><p>アルコールチェックに関心のある方</p></td><td>稟議支援キット（G2）の試算表の土台、目的別ガイド（G5）の数字</td><td>資料にある通り、正式な試算は今の運用を伺ってから</td></tr><tr><th scope="row"><span class="cc ex">既3</span>お役立ち資料：なぜ社有車事故はなくならないのか（13ページ）</th><td>ビジネス+ITの記事の再構成。違反の多い人ほど事故が多いこと、事故の4分の3は時速30km以下で57%は交差点、データ・テック社の診断の仕組み（加点方式、散布図）、事故が75%減ったA社と燃費が改善したB社の事例</td><td>入れたのに事故が減らない</td><td><p>比較サイト新規・コールドB</p><p>休眠</p><p>事故を減らしたい安全運転管理者</p></td><td>選び方ガイド（G1）の「何を評価するか」の章。調査②の結果と並べる</td><td>事故75%減のA社、燃費のB社は、事例であることを添えて使う</td></tr><tr><th scope="row"><span class="cc ex">既4</span>介護事業者の方向け：送迎事故はなぜ防ぎきれないのか（15ページ）</th><td>介護の送迎事故の実態と責任のリスク、ワンオペ送迎などの要因、運転診断と配車での対策、防ぎきれない事故への映像の備え（任意映像取得）、100台モデルの試算</td><td>業界ならではの事故と責任のリスク</td><td><p>業種が介護の方（区分を問わず）</p></td><td>業種別導入事例集（G3）の介護の章。業種ごとに資料を分ける型の見本にする</td><td>100台モデルの試算（年間約1,100万円）は、台数・走行距離・保険の割引率などの前提と一緒に伝える</td></tr><tr><th scope="row"><span class="cc ex">既5</span>法改正で顕在化する「生活道路リスク」にどう向き合うか（11ページ）</th><td>2026年9月から生活道路の法定速度が30km/hに。幅員5.5m未満の道路の事故、飛び出しと夕方の帰社時間帯、交通違反のチェック、A社・B社の事例、100台モデルの試算</td><td>法改正をきっかけに、社内の運転ルールを見直したい</td><td><p>不通（件名に法改正）</p><p>コールドB</p><p>事故を減らしたい安全運転管理者</p></td><td>調査①②の発表時の時事の話題、目的別ガイド（G6）の法令の章</td><td>「時速30km以下の事故75.8%」は事故の直前の速度（危険認知速度）の統計で、法定速度とは別。並べて書くときは分けて説明する</td></tr></tbody></table></div>
+<div class="tp-sub"><h3>今回つくるコンテンツの使い方</h3>
+<p class="legend2"><span><i class="u u-a">最初</i>区分で最初に送る</span><span><i class="u u-b">次</i>反応を見て次に送る</span><span><i class="u u-c">使う</i>場面に合えば送る</span><span><span class="ph">[ ]</span>相手や結果に合わせて書き換える箇所</span></p>
+<table class="tt use"><thead><tr><th style="width:400px">コンテンツ</th><th style="width:120px">できる日</th><th style="width:280px">答える場面</th><th style="width:330px">主に送る相手</th><th style="width:380px">サインになるページ</th><th>電話でのひとこと（例）</th><th style="width:260px">次に送るもの</th></tr></thead><tbody><tr><th scope="row"><span class="cc">G1</span>選び方ガイド＋自己診断</th><td class="nw">1/8</td><td>比べても違いがわからない</td><td><p><i class="u u-a">最初</i>比較サイト新規・コールドB</p><p><i class="u u-b">次</i>不通</p></td><td>比べる観点のページ、料金のページ、自己診断のページ</td><td class="say">「各社の資料が似ていて、比べにくいという声をよく伺います。今はどの点で比べていらっしゃいますか」</td><td>調査①</td></tr><tr><th scope="row"><span class="cc">C1</span>調査① 車両管理サービス 導入検討の実態</th><td class="nw">1/13 発表</td><td>検討が止まる理由と、再開のきっかけ</td><td><p><i class="u u-a">最初</i>すべての区分</p></td><td>止まった理由のページ、再開のきっかけのページ</td><td class="say">「同じように検討が止まった企業が、何をきっかけに再開したかを調べました。<span class="ph">[結果の1位]</span>という回答が多かったのですが、御社ではいかがですか」</td><td>区分ごとの最初の資料</td></tr><tr><th scope="row"><span class="cc">G2</span>稟議支援キット</th><td class="nw">1/15</td><td>効果を社内に説明できない</td><td><p><i class="u u-a">最初</i>休眠</p><p><i class="u u-b">次</i>コールドA</p></td><td>試算表のページ、稟議書のたたき台のページ</td><td class="say">「社内でご説明されるときに、どの数字を求められそうですか。台数と事故件数がわかれば、試算した形でお送りします」</td><td>個社別資料（対象の会社）</td></tr><tr><th scope="row"><span class="cc">G3</span>業種別導入事例集</th><td class="nw">1/29</td><td>比べても違いがわからない／効果を説明できない</td><td><p><i class="u u-a">最初</i>コールドA</p><p><i class="u u-c">使う</i>休眠</p></td><td>同じ業種の事例のページ</td><td class="say">「<span class="ph">[業種]</span>の企業が、入れた後に何をして、何が変わったかをまとめました。御社に近いのはどの点でしょうか」</td><td>稟議支援キット</td></tr><tr><th scope="row"><span class="cc">P</span>個社別資料（10社）</th><td class="nw">1/29・2/12</td><td>前回止まった理由への答え</td><td><p><i class="u u-a">最初</i>50台以上の休眠・コールドA</p></td><td>試算のページ、日を空けた再閲覧</td><td class="say">「前回、<span class="ph">[止まった理由]</span>と伺っていたので、御社の条件で試算した資料をお作りしました」</td><td>打ち合わせのご提案</td></tr><tr><th scope="row"><span class="cc">C2</span>調査② ドラレコ導入後の事故と指導の実態（仮）</th><td class="nw">2/3 発表</td><td>入れたのに事故が減らない</td><td><p><i class="u u-a">最初</i>不通</p><p><i class="u u-c">使う</i>コールドB</p></td><td>事故の変化のページ、データを見る頻度と指導の決め方のページ</td><td class="say">「ドラレコを入れてから、事故の件数は変わりましたか」</td><td>選び方ガイド、導入・定着ガイド</td></tr><tr><th scope="row"><span class="cc">G4</span>導入・定着ガイド＋ドライバー説明資料</th><td class="nw">2/5</td><td>手間が増えそうで踏み切れない</td><td><p><i class="u u-a">最初</i>コールドA</p><p><i class="u u-a">最初</i>最終選定で止まった休眠</p></td><td>最初の3か月の進め方、管理者の作業、ドライバーへの説明のページ</td><td class="say">「入れたあと、映像や点数はどなたが確認される想定ですか」</td><td>稟議支援キット</td></tr><tr><th scope="row"><span class="cc">G5</span>目的別ガイド：動態管理・日報のデジタル化</th><td class="nw">2/12</td><td>管理の手間を減らしたい</td><td><p><i class="u u-c">使う</i>導入目的が動態管理の方</p></td><td>紙やExcelからの切り替えの手順、端末の選び方のページ</td><td class="say">「日報やアルコールチェックの記録は、今どのように集めていらっしゃいますか」</td><td>選び方ガイド</td></tr><tr><th scope="row"><span class="cc">G6</span>目的別ガイド：会社を守る証跡と法令対応</th><td class="nw">2/19</td><td>何かあったときに会社を守りたい</td><td><p><i class="u u-c">使う</i>導入目的が法令・BCPの方</p></td><td>必要な映像を探して取り出す手順、記録の管理のページ</td><td class="say">「事故の瞬間以外の映像も、必要なときにすぐ出せていますか」</td><td>調査③、業種別導入事例集</td></tr><tr><th scope="row"><span class="cc">C3</span>調査③ 社用車のクレーム・もらい事故と映像の活用実態（仮）</th><td class="nw">2/24 発表</td><td>映像を事実確認に使えない</td><td><p><i class="u u-c">使う</i>不通</p><p><i class="u u-c">使う</i>休眠</p></td><td>困った段階（保存・特定・回収・共有）のページ</td><td class="say">「社用車へのクレームや、もらい事故の事実確認で困ったことはありますか」</td><td>目的別ガイド（証跡と法令対応）</td></tr><tr><th scope="row"><span class="cc ex">紹介</span>サービス紹介資料・無料トライアルのご案内</th><td class="nw">公開中</td><td>比べる・決める段階</td><td><p><i class="u u-c">使う</i>案件化の前後</p></td><td>料金・機能・端末のページ</td><td class="say">「詳しい担当から、御社の台数でご説明する場をお作りしてもよいですか」</td><td>営業の方へ引き継ぐ</td></tr></tbody></table>
+<p class="note">調査の結果の数字は、発表の後に入れます。事例の数字は、事例であることと前提を添えて使います。</p></div>
+</section></div><div class="tc alt" style="grid-column:4 / 6"><section class="tp" id="p-mail">
+<div class="tp-head"><p class="tp-eye">手順4で使う</p><h2>1to1メールの作り方</h2>
+<p>当社が自社で回している手順を、Sales Docと案件管理簿に置き換えました。閲覧はきっかけに使い、メールの中では触れません。</p></div>
+<div class="mf"><div class="st"><p class="st-n">1</p><h4>送る相手を選ぶ</h4><p>育成ステータスが「優先して連絡」の方から。優先の順は、①記入に目的が書かれている ②台数が多い、最近大きな変化があった ③資料を複数開いた</p></div><span class="ar" aria-hidden="true"><svg width="26" height="14" viewBox="0 0 26 14"><path d="M0 7 H20" stroke="currentColor" stroke-width="2"/><path d="M18 2 L25 7 L18 12 z" fill="currentColor"/></svg></span><div class="st"><p class="st-n">2</p><h4>経緯を確かめる</h4><p>管理簿で前回の会話、送った資料、担当を見る。記入日がわからなければ「先日」と書き、時期を決めつけない</p></div><span class="ar" aria-hidden="true"><svg width="26" height="14" viewBox="0 0 26 14"><path d="M0 7 H20" stroke="currentColor" stroke-width="2"/><path d="M18 2 L25 7 L18 12 z" fill="currentColor"/></svg></span><div class="st"><p class="st-n">3</p><h4>4つの材料を集める</h4><p>下の優先の順に集める。食い違うときは上の材料を優先する。1件の調査は15〜30分が目安</p></div><span class="ar" aria-hidden="true"><svg width="26" height="14" viewBox="0 0 26 14"><path d="M0 7 H20" stroke="currentColor" stroke-width="2"/><path d="M18 2 L25 7 L18 12 z" fill="currentColor"/></svg></span><div class="st st-dec"><p class="st-n">4</p><h4>仮説を1文で言えるか</h4><p>一般的な話との違いが言えるかで分ける</p><p class="br"><b>いいえ</b>共通の文面（検討再開メール5種）で送る</p></div><span class="ar" aria-hidden="true"><svg width="26" height="14" viewBox="0 0 26 14"><path d="M0 7 H20" stroke="currentColor" stroke-width="2"/><path d="M18 2 L25 7 L18 12 z" fill="currentColor"/></svg></span><div class="st"><p class="st-n">5</p><h4>6つの順番で書く</h4><p>③仮説と④根拠が本体。件名には仮説をそのまま入れる</p></div><span class="ar" aria-hidden="true"><svg width="26" height="14" viewBox="0 0 26 14"><path d="M0 7 H20" stroke="currentColor" stroke-width="2"/><path d="M18 2 L25 7 L18 12 z" fill="currentColor"/></svg></span><div class="st"><p class="st-n">6</p><h4>送る前に確かめる</h4><p>本文を1文ずつ元の情報と照らし、「事実／要注意／要修正」に分ける</p></div><span class="ar" aria-hidden="true"><svg width="26" height="14" viewBox="0 0 26 14"><path d="M0 7 H20" stroke="currentColor" stroke-width="2"/><path d="M18 2 L25 7 L18 12 z" fill="currentColor"/></svg></span><div class="st"><p class="st-n">7</p><h4>送って記録する</h4><p>管理簿に、仮説の1文と使った材料を残す。電話は数日空けてから</p></div></div>
+<div class="tp-grid g3">
+<div class="col">
+<section class="kc"><h3>4つの材料（優先の順）</h3>
+<ol class="ol">
+<li><b>お客様の言葉</b>管理簿のメモ、比較サイトの入力、電話で伺ったこと。言葉は言い換えずにそのまま使う</li>
+<li><b>会社の基本情報</b>業種、台数、拠点の数、事業の広さ。誰が読み、どこで止まりそうかを考える</li>
+<li><b>資料の読まれ方</b>開いた資料と、10秒以上止まったページ。書かれていない関心を読む。メールには書かない</li>
+<li><b>その会社だけの事実</b>公式サイト、プレスリリース、採用情報などの公開情報。他社には言えない話になり、メールの中心になる</li>
+</ol></section>
+<section class="kc"><h3>仮説の1文</h3>
+<p class="frm">「この会社の課題は、一般的な○○ではなく、△△ではないか」</p>
+<ul><li>例：事故が減らないのは、ドラレコの性能の問題ではなく、映像を見るのが事故の後だけで、日常の運転を指導に使えていないからではないか</li>
+<li>例：来年度で止まっているのは予算の問題ではなく、事故がどれだけ減るかを自社の数字で示せないからではないか</li>
+<li>メールでは断定せず、「〜と見ています。この見立てが合っているか、確かめさせてください」と書く</li></ul></section>
+</div>
+<div class="col">
+<section class="kc"><h3>6つの順番</h3>
+<ol class="ol">
+<li><b>名乗りと、なぜ今・なぜ御社か</b>理由は閲覧からではなく、伺った内容や業種から言える形にする</li>
+<li><b>相手の言葉への応答</b>伺ったこと、記入いただいたことに答える</li>
+<li><b>その会社の仮説</b>1文で、見立てとして書く</li>
+<li><b>根拠</b>相手がその場で確かめられる事実にする</li>
+<li><b>対策の見立てと資料</b>役に立つ資料のURLを1本だけ付ける</li>
+<li><b>確かめたいことと次の一歩</b>日程の候補と、メールでの返信を並べて書く</li>
+</ol></section>
+<section class="kc"><h3>書かないこと</h3>
+<ul><li>閲覧に触れること。「資料をご覧いただき」も書かない</li>
+<li>読んだ資料の要約。相手がもう知っている</li>
+<li>仮説の断定。外れたら、そこで候補から外れる</li>
+<li>一度断られたご提案を、もう一度勧めること</li>
+<li>資料を読み終えた前提で書くこと</li>
+<li>前にうまくいったメールの型を、そのまま使うこと</li></ul></section>
+</div>
+<div class="col">
+<section class="kc mail"><h3>文例<i class="tg soft">架空の会社</i></h3>
+<p class="mail-ctx">休眠（「来年度導入」と伺っていた方）。試算表のページを読んだことがきっかけで送る例です。閲覧には触れていません。</p>
+<div class="ml"><div class="ml-row"><span class="ml-k">件名</span><p>来年度のご検討、止まっているのは費用より効果の示し方ではと考えました</p></div><div class="ml-row"><span class="ml-k">宛名</span><p><span class="ph">[会社名]</span> <span class="ph">[部署]</span> <span class="ph">[お名前]</span>様</p></div><div class="ml-row"><span class="ml-k">①</span><p>NTTドコモビジネスの<span class="ph">[担当者名]</span>です。以前、来年度に車両管理の見直しをご検討と伺っていました。予算を組まれる時期かと思い、ご連絡しました。</p></div><div class="ml-row"><span class="ml-k">②</span><p>その際、<span class="ph">[役員の方から再発防止策を求められている]</span>とお話しいただいていました。</p></div><div class="ml-row"><span class="ml-k">③</span><p>すでにドラレコをお付けの会社では、検討が止まる理由は費用そのものより、入れて事故がどれだけ減るのかを自社の数字で示せないことにあるのではないかと見ています。</p></div><div class="ml-row"><span class="ml-k">④</span><p><span class="ph">[公式サイトで、今年度に拠点を2か所新設された]</span>と拝見しました。台数が増える中で、映像の確認や指導を誰がどこまで担うかも、社内での説明が必要になるのではないかと思います。</p></div><div class="ml-row"><span class="ml-k">⑤</span><p>台数、年間の事故件数、保険料を入れると、利用料を差し引いた効果を試算できる表をお作りしています。<span class="ph">[Sales DocのURL]</span></p></div><div class="ml-row"><span class="ml-k">⑥</span><p>この見立てが合っているか、確かめさせてください。10分ほどお時間をいただければ、御社の条件で試算してお送りします。<span class="ph">[日程の候補を2〜3つ]</span>。メールでのご返信でも構いません。</p></div></div>
+<p class="note"><span class="ph">[ ]</span>は相手ごとに書き換える箇所です。</p></section>
+</div>
+</div>
+<div class="tp-grid g2">
+<section class="kc"><h3>送る前に確かめること</h3>
+<p class="mail-ctx">本文を1文ずつ、元の情報と照らして3つに分けます。</p>
+<ol class="ol">
+<li><b>事実</b>公式サイトや管理簿など、元の情報で確かめられた。そのまま書く</li>
+<li><b>要注意</b>推測や、一度見ただけのこと。「〜ではないかと思います」と弱い言い方にし、根拠には事実のほうを使う</li>
+<li><b>要修正</b>元の情報と違う、または確かめられない。直すか削る</li>
+</ol></section>
+<section class="kc"><h3>記録して、次に生かす</h3>
+<ul><li>管理簿に、使った材料、その会社だけの事実が見つかったか、仮説の1文、調べるのにかけた時間を残す</li>
+<li>打ち合わせになったら、冒頭で「何が決め手でしたか」と伺い、記録する。推測ではない答えが集まるのはここだけ</li>
+<li>返信がなかったメールも残す。うまくいったメールと比べて、はじめて効果のあった書き方がわかる</li>
+<li>わかったことは2週間ごとの見直しで共有し、型を直す</li></ul></section>
+</div>
+</section></div><div class="tc" style="grid-column:6 / 9"><section class="tp" id="p-talk">
+<div class="tp-head"><p class="tp-eye">手順4〜5で使う</p><h2>インサイドのセールストーク<i class="tg soft">初版</i></h2>
+<p>電話は資料の話から入らず、相手の状況を一つ伺うところから始めます。たたき台なので、1月の立ち上げまでに貴社の言い回しに合わせて直します。</p></div>
+<div class="tp-sub"><h3>電話の流れ</h3><div class="mf"><div class="st"><p class="st-n">1</p><h4>名乗りと用件</h4><p>「先日お送りした<span class="ph">[資料名]</span>の件で」と、送ったことに触れる。読んだかどうかは確かめない</p></div><span class="ar" aria-hidden="true"><svg width="26" height="14" viewBox="0 0 26 14"><path d="M0 7 H20" stroke="currentColor" stroke-width="2"/><path d="M18 2 L25 7 L18 12 z" fill="currentColor"/></svg></span><div class="st"><p class="st-n">2</p><h4>状況を一つ伺う</h4><p>区分ごとの切り出しで、相手の今の状況を一つだけ聞く</p></div><span class="ar" aria-hidden="true"><svg width="26" height="14" viewBox="0 0 26 14"><path d="M0 7 H20" stroke="currentColor" stroke-width="2"/><path d="M18 2 L25 7 L18 12 z" fill="currentColor"/></svg></span><div class="st"><p class="st-n">3</p><h4>当てはまる話で返す</h4><p>調査の結果やガイドの中身から、相手の答えに近い話を一つだけ返す</p></div><span class="ar" aria-hidden="true"><svg width="26" height="14" viewBox="0 0 26 14"><path d="M0 7 H20" stroke="currentColor" stroke-width="2"/><path d="M18 2 L25 7 L18 12 z" fill="currentColor"/></svg></span><div class="st"><p class="st-n">4</p><h4>4点を確かめる</h4><p>導入・更新の時期、運用の不安、稟議に必要な条件、次の打ち合わせ</p></div><span class="ar" aria-hidden="true"><svg width="26" height="14" viewBox="0 0 26 14"><path d="M0 7 H20" stroke="currentColor" stroke-width="2"/><path d="M18 2 L25 7 L18 12 z" fill="currentColor"/></svg></span><div class="st"><p class="st-n">5</p><h4>次の一歩を決める</h4><p>資料を送る、詳しい担当との打ち合わせ、次に電話する日のどれかを決めて、管理簿に書く</p></div></div></div>
+<div class="tp-sub"><h3>区分ごとの切り出し</h3><div class="tp-grid g5"><section class="kc op"><h3>比較サイト新規・コールドB</h3><p class="op-ctx">課題をまだ伺えていない</p><p class="say">「資料のご請求ありがとうございました。各社の資料が似ていて比べにくいという声をよく伺います。今回は、どんなきっかけで情報を集めていらっしゃいますか」</p><p class="op-give"><b>渡すもの</b><span class="cc ex">既3</span><span class="cc">G1</span></p></section><section class="kc op"><h3>不通（つながったとき）</h3><p class="op-ctx">これまで電話がつながらなかった</p><p class="say">「社用車をお使いの企業に、ドラレコを入れた後の事故と指導について調べた結果をお送りしています。御社では、ドラレコの映像はどんなときにご覧になりますか」</p><p class="op-alt"><b>2/3まで</b>「9月から生活道路の法定速度が30km/hになりました。社内の運転ルールで、何か見直されたことはありますか」</p><p class="op-give"><b>渡すもの</b><span class="cc ex">既5</span><span class="cc">C2</span></p></section><section class="kc op"><h3>コールドA</h3><p class="op-ctx">課題を伺えている</p><p class="say">「以前、<span class="ph">[4社で比較中]</span>と伺っていました。その後、比べる中で決め手になりそうな点は見えてきましたか」</p><p class="op-give"><b>渡すもの</b><span class="cc ex">既1</span><span class="cc">G3</span><span class="cc">G4</span></p></section><section class="kc op"><h3>休眠（来年度導入）</h3><p class="op-ctx">「来年度導入」と伺っていた</p><p class="say">「以前、来年度に導入をご検討と伺っていました。予算を組まれる時期かと思いご連絡しました。社内でご説明されるときに、どんな数字を求められそうですか」</p><p class="op-give"><b>渡すもの</b><span class="cc ex">既2</span><span class="cc">G2</span><span class="cc">P</span></p></section><section class="kc op"><h3>休眠（検討して連絡します）</h3><p class="op-ctx">「検討して連絡します」と伺っていた</p><p class="say">「先日はご検討いただきありがとうございました。同じように検討が止まった企業が、何をきっかけに再開したかを調べた結果があり、ご参考になればと思いご連絡しました」</p><p class="op-give"><b>渡すもの</b><span class="cc">C1</span></p></section></div></div>
+<div class="tp-sub"><h3>よくある返答と返し方</h3>
+<p class="note">「情報収集中です」と答える方の中には、関心はあるのに課題がまだ言葉になっていないだけの方がいます（当社の運用で見えた傾向）。</p>
+<table class="tt reply"><thead><tr><th style="width:380px">相手の返答</th><th>返し方（例）</th><th style="width:640px">渡すもの・次の一歩</th></tr></thead><tbody><tr><th scope="row">「情報収集の段階です」</th><td class="say">「どの点で比べるか、まだ決めかねている方が多いです。比べる観点を10問の自己診断にしたガイドがあるので、お送りしてもよろしいですか」</td><td>G1を送る（1/8までは既3）。2週間後に調査①の話でもう一度</td></tr><tr><th scope="row">「来年度に検討します」</th><td class="say">「承知しました。予算を組まれる前に、社内でどの数字を求められそうかだけ伺えますか。試算表をお送りしておきます」</td><td>G2を送る（1/15まで、アルコールチェックが目的なら既2）。予算を組む時期を管理簿の「次回日付」に書く</td></tr><tr><th scope="row">「検討して、こちらから連絡します」</th><td class="say">「ありがとうございます。社内でご検討される中で、聞かれそうな点はありますか。<span class="ph">[日付]</span>ごろに一度だけ、こちらから状況を伺ってもよろしいですか」</td><td>次に電話する日を決めて管理簿に書く</td></tr><tr><th scope="row">「他社と比べています」</th><td class="say">「ありがとうございます。どの点で迷われていますか。比べるときの観点をまとめた資料と、同じ業種の事例をお送りします」</td><td>G1・G3を送る（それまでは既1）。他社の名前を挙げて比べない</td></tr><tr><th scope="row">「ドラレコはもう付けています」</th><td class="say">「付けてから、事故の件数は変わりましたか。映像をご覧になるのは、事故の後が中心でしょうか」</td><td>既3を送る。2/3以降は調査②</td></tr><tr><th scope="row">「事故はそれほど起きていません」</th><td class="say">「何よりです。9月から生活道路の法定速度が30km/hになりましたが、社内の運転ルールで変えたことはありますか」</td><td>既5を送る</td></tr><tr><th scope="row">「もらい事故やクレームが心配です」</th><td class="say">「事故の瞬間以外の映像も、必要なときにすぐ取り出せていますか。ぶつけられた事故で、映像から過失ゼロと認められた事例があります」</td><td>既1を送る。2/19以降はG6</td></tr><tr><th scope="row">「管理の手間が増えそうで」</th><td class="say">「入れたあと、どなたがどのくらい確認される想定か伺えますか。管理者の方の作業をまとめた資料があります」</td><td>G4を送る（2/5以降）。支援の範囲は営業の方と確かめてから伝える</td></tr><tr><th scope="row">「ドライバーの反発が心配で」</th><td class="say">「ドライバーの方への説明の文例をご用意しています。車内カメラを使うかどうかでも受け止め方が変わるので、ご希望を伺えますか」</td><td>G4のドライバー説明資料を送る</td></tr><tr><th scope="row">「費用が高いと感じます」</th><td class="say">「何と比べてのご印象か伺えますか。台数と事故件数がわかれば、利用料を差し引いた効果を試算できます」</td><td>G2を送る（アルコールチェックなら既2）。値引きの話から入らない</td></tr><tr><th scope="row">「今は忙しいので」</th><td class="say">「失礼しました。資料だけお送りしておきます。<span class="ph">[日付]</span>か<span class="ph">[日付]</span>に改めてもよろしいですか」</td><td>資料を送り、次の日付を決める</td></tr></tbody></table></div>
+<div class="tp-sub"><h3>4点の聞き方</h3><div class="tp-grid g4"><section class="kc"><h3>導入・更新の時期</h3><ul><li class="say">「今のドラレコや車両管理の契約は、いつごろ更新ですか」</li><li class="say">「社用車のリースの入れ替えは、いつごろですか」</li></ul></section><section class="kc"><h3>運用の不安</h3><ul><li class="say">「入れたあと、映像や点数はどなたが見る想定ですか」</li><li class="say">「今、安全運転の指導はどのように行っていますか」</li></ul></section><section class="kc"><h3>稟議に必要な条件</h3><ul><li class="say">「社内で進めるには、どんな数字や資料が必要になりそうですか」</li><li class="say">「最終的には、どなたが決められますか」</li></ul></section><section class="kc"><h3>次の打ち合わせ</h3><ul><li class="say">「詳しい担当から、御社の台数でご説明する場を設けてもよろしいですか」</li></ul></section></div></div>
+<div class="tp-grid g3">
+<section class="kc"><h3>話の入口（顧客像ごと）</h3><ul>
+<li><b>事故を減らしたい安全運転管理者</b>「ドラレコを入れてから、事故は減りましたか」</li>
+<li><b>会社を守りたい管理者</b>「事故の瞬間以外の映像も、すぐ出せますか」</li>
+<li><b>管理の手間を減らしたい総務の方</b>「日報とアルコールチェックを1つの画面で」</li></ul></section>
+<section class="kc"><h3>言わないこと</h3><ul>
+<li>閲覧したことに触れる（「ご覧になりましたね」）</li>
+<li>他社の名前を挙げて比べる</li>
+<li>事例の数字を、どの会社でも出る効果のように言う（事故75%減はA社の事例、100台の試算は前提つき）</li>
+<li>出どころを確かめている途中の数字（診断点数と事故率など）</li>
+<li>導入後の支援の約束。範囲は営業の方と確かめてから伝える</li>
+<li>値引きの話から入る</li></ul></section>
+<section class="kc"><h3>営業の方へ引き継ぐ目安</h3><ul>
+<li>見積のご依頼、商談のご希望が出たとき</li>
+<li>伺った課題、時期、稟議の条件を管理簿に書いてから渡す</li>
+<li>開いた資料と、止まっていた理由も一緒に伝える</li></ul></section>
+</div>
+</section></div><div class="tc alt" style="grid-column:9 / 10"></div></div>
+  </div>
+</main>
+<script>
+(function(){
+  var view=document.getElementById('view'), canvas=document.getElementById('canvas'), z=1;
+  function setZoom(v){ z=v; canvas.style.zoom=v;
+    document.querySelectorAll('.zb').forEach(function(b){ b.setAttribute('aria-pressed', String(parseFloat(b.dataset.z)===v)); }); }
+  document.querySelectorAll('.zb').forEach(function(b){ b.addEventListener('click', function(){ setZoom(parseFloat(b.dataset.z)); }); });
+  document.querySelectorAll('.jb').forEach(function(b){ b.addEventListener('click', function(){
+    view.scrollTo({left: parseFloat(b.dataset.x)*z, top: 0}); }); });
+  document.querySelectorAll('.jt').forEach(function(b){ b.addEventListener('click', function(){
+    var el=document.getElementById(b.dataset.t); if(!el){ return; }
+    var vr=view.getBoundingClientRect(), r=el.getBoundingClientRect();
+    var head=document.querySelector('.sh').getBoundingClientRect().height;
+    view.scrollTo({left: view.scrollLeft + r.left - vr.left - 44*z - 12, top: view.scrollTop + r.top - vr.top - head - 12}); }); });
+})();
+</script>
+</body>
+</html>
